@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>festive.js demo</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #15171c; color: #f2f4f8; }
+    header { text-align: center; padding: 64px 20px 80px; background: radial-gradient(ellipse at 20% 0%, #1d4a35, #15171c 70%); }
+    h1 { font-size: 40px; margin: 0 0 12px; }
+    p { color: #b7bcc7; max-width: 520px; margin: 0 auto 24px; }
+    a.btn { display: inline-block; background: #3fbe7a; color: #0b1a12; font-weight: 700; padding: 12px 28px; border-radius: 999px; text-decoration: none; }
+    section { padding: 40px 20px; text-align: center; color: #b7bcc7; }
+  </style>
+</head>
+<body>
+  <header data-festive-hero>
+    <h1 data-festive-christmas="Run Through the Snow."
+        data-festive-newyear="New Year. New Stride."
+        data-festive-lunarnewyear="Lucky Steps Ahead."
+        data-festive-valentines="Run With Heart."
+        data-festive-easter="Hop Into Spring."
+        data-festive-halloween="Run If You Dare.">Run The Future.</h1>
+    <p>Open this page with <code>?season=christmas</code>, <code>?season=newyear</code>, <code>?season=halloween</code>… or <code>?season=none</code>.</p>
+    <a class="btn" href="#more">Sign up</a>
+  </header>
+  <section id="more">The content below the hero is never covered: decoration ignores taps.</section>
+  <script src="festive.js" defer data-intensity="playful"></script>
+</body>
+</html>

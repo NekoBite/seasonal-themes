@@ -1,0 +1,14 @@
+{
+  "name": "seasonal-themes",
+  "version": "1.0.0",
+  "description": "Holiday themes for websites and apps, switched from one place: the calendar, the switch rules, a drop-in script and the prompts to add it to another site.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
