@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { easterSunday, seasonOn, effectiveMode, publicSeason, seasonCalendar, SEASON_IDS } from '../src/season.js';
+import { easterSunday, seasonOn, effectiveMode, publicSeason, seasonCalendar, cleanSeasonDates, SEASON_IDS } from '../src/season.js';
 
 test('Easter Sunday is worked out for any year', () => {
   assert.deepEqual(easterSunday(2026), [4, 5]);
@@ -69,5 +69,52 @@ test('the calendar lists every theme once a year, in date order', () => {
   const cal = seasonCalendar(2027);
   assert.deepEqual([...cal.map((c) => c.id)].sort(), [...SEASON_IDS].sort());
   assert.deepEqual(cal.map((c) => c.from), [...cal.map((c) => c.from)].sort());
-  assert.deepEqual(cal.find((c) => c.id === 'easter'), { id: 'easter', name: 'Easter', from: '2027-03-21', to: '2027-03-29' });
+  assert.deepEqual(cal.find((c) => c.id === 'easter'), {
+    id: 'easter', name: 'Easter', year: 2027, from: '2027-03-21', to: '2027-03-29', presetFrom: '2027-03-21', presetTo: '2027-03-29', custom: false,
+  });
+});
+
+test('picked dates replace the calendar\'s for that one occurrence only', () => {
+  const dates = { christmas: { 2026: { from: '2026-11-20', to: '2026-12-20' } } };
+  const on = (y, m, d) => seasonOn(y, m, d, [], dates);
+  assert.equal(on(2026, 11, 19), 'fall');
+  assert.equal(on(2026, 11, 20), 'christmas');
+  assert.equal(on(2026, 12, 20), 'christmas');
+  assert.equal(on(2026, 12, 21), 'none');
+  assert.equal(on(2027, 12, 21), 'christmas', 'the next year is back on the calendar');
+  assert.equal(seasonOn(2026, 12, 1, ['christmas'], dates), 'none', 'skip still applies');
+});
+
+test('picked dates may cross into the year before or after their occurrence', () => {
+  assert.equal(seasonOn(2026, 12, 30, [], { valentines: { 2027: { from: '2026-12-28', to: '2027-01-02' } } }), 'newyear', 'priority still decides overlaps');
+  assert.equal(seasonOn(2026, 12, 30, ['newyear'], { valentines: { 2027: { from: '2026-12-28', to: '2027-01-02' } } }), 'valentines');
+  assert.equal(seasonOn(2028, 1, 8, [], { newyear: { 2026: { from: '2026-12-27', to: '2027-01-10' } } }), 'none');
+  assert.equal(seasonOn(2027, 1, 10, [], { newyear: { 2026: { from: '2026-12-27', to: '2027-01-10' } } }), 'newyear');
+});
+
+test('Lunar New Year keeps its first week over Valentine\'s Day only inside its picked dates', () => {
+  const late = { lunarnewyear: { 2027: { from: '2027-02-15', to: '2027-02-20' } } };
+  assert.equal(seasonOn(2027, 2, 8, [], late), 'valentines');
+  assert.equal(seasonOn(2027, 2, 16, [], late), 'lunarnewyear');
+});
+
+test('saving picked dates refuses anything unusable', () => {
+  const good = { christmas: { 2026: { from: '2026-11-20', to: '2026-12-26' } } };
+  assert.deepEqual(cleanSeasonDates(good), good);
+  assert.deepEqual(cleanSeasonDates({ christmas: {} }), {});
+  const range = (from, to) => ({ christmas: { 2026: { from, to } } });
+  const bad = [
+    null, [], { diwali: {} }, { christmas: null }, { christmas: { soon: {} } },
+    range('2026-12-26', '2026-12-01'), range('2026-02-30', '2026-03-02'), range('2026-12-01', ''),
+    range('2026-01-01', '2027-01-02'), range('2028-12-01', '2028-12-02'),
+  ];
+  for (const input of bad) assert.throws(() => cleanSeasonDates(input), JSON.stringify(input));
+});
+
+test('the calendar and the public answer carry picked dates', () => {
+  const dates = { easter: { 2027: { from: '2027-03-01', to: '2027-03-29' } } };
+  const row = seasonCalendar(2027, dates).find((c) => c.id === 'easter');
+  assert.deepEqual([row.from, row.presetFrom, row.custom], ['2027-03-01', '2027-03-21', true]);
+  const answer = publicSeason({ siteSeasonDates: dates }, new Date(Date.UTC(2027, 2, 2)));
+  assert.deepEqual(answer, { mode: 'auto', skip: [], active: 'easter', dates });
 });

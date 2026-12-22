@@ -6,7 +6,7 @@
  *           data-intensity="playful"></script>
  *
  * Attributes (all optional):
- *   data-config      URL of the switch (JSON: {"mode":"auto","skip":[]}). Fails or times out: the calendar decides.
+ *   data-config      URL of the switch (JSON: {"mode":"auto","skip":[],"dates":{}}). Fails or times out: the calendar decides.
  *   data-intensity   playful (default) | elegant (sparse, gold lights) | minimal (lights if the theme has them, else a few particles)
  *   data-target      CSS selector of the box the particles fall in (default: [data-festive-hero], else the page's viewport)
  *   data-countdown   "false" turns off the New Year countdown strip
@@ -41,7 +41,32 @@
     return utc(y, m, 1 + ((weekday - first + 7) % 7) + (n - 1) * 7);
   }
 
-  function windows(y) {
+  /** A real 'YYYY-MM-DD' as a UTC timestamp, else null. */
+  function parseDay(text) {
+    if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+    var ts = Date.parse(text + 'T00:00:00Z');
+    return isNaN(ts) || new Date(ts).toISOString().slice(0, 10) !== text ? null : ts;
+  }
+
+  /** An admin-picked range for the occurrence of `year`, or null if it is missing or not usable. */
+  function picked(range, year) {
+    var from = parseDay(range && range.from), to = parseDay(range && range.to);
+    if (from === null || to === null || to < from || to - from > 365 * DAY) return null;
+    function near(ts) { return Math.abs(new Date(ts).getUTCFullYear() - year) <= 1; }
+    return near(from) && near(to) ? [from, to] : null;
+  }
+
+  /** The year's dates, with the admin's picked ranges (`dates`) in place of the calendar's. */
+  function windows(y, dates) {
+    var w = preset(y);
+    for (var i = 0; i < IDS.length; i++) {
+      var id = IDS[i];
+      w[id] = picked(dates && dates[id] && dates[id][y], y) || w[id];
+    }
+    return w;
+  }
+
+  function preset(y) {
     var em = easter(y), es = utc(y, em[0], em[1]);
     var mothers = nth(y, 5, 0, 2), fathers = nth(y, 6, 0, 3), thanks = nth(y, 11, 4, 4);
     var l = LNY[y] ? utc(y, LNY[y][0], LNY[y][1]) : null;
@@ -61,23 +86,24 @@
   }
 
   /** The theme a calendar day falls in, skipping `skip`, or 'none'. */
-  function seasonOn(y, m, d, skip) {
+  function seasonOn(y, m, d, skip, dates) {
     skip = skip || [];
-    var t = utc(y, m, d), now = windows(y), last = windows(y - 1);
+    var t = utc(y, m, d), years = [windows(y - 1, dates), windows(y, dates), windows(y + 1, dates)];
     function inside(w) { return t >= w[0] && t <= w[1]; }
-    var lny = now.lunarnewyear;
-    if (skip.indexOf('lunarnewyear') < 0 && inside([lny[0] + 3 * DAY, lny[0] + 10 * DAY])) return 'lunarnewyear';
+    function on(id) { return years.some(function (w) { return inside(w[id]); }); }
+    var day = LNY[y] ? utc(y, LNY[y][0], LNY[y][1]) : null;
+    if (skip.indexOf('lunarnewyear') < 0 && day !== null && inside([day, day + 7 * DAY]) && on('lunarnewyear')) return 'lunarnewyear';
     for (var i = 0; i < IDS.length; i++) {
       var id = IDS[i];
       if (skip.indexOf(id) >= 0) continue;
-      if (inside(now[id]) || inside(last[id])) return id;
+      if (on(id)) return id;
     }
     return 'none';
   }
 
   /**
    * Which theme to show. Order: ?season= in the address, the switch (config), the calendar on the visitor's own date.
-   * config is {mode, skip} or null; mode is 'auto', 'off' or a theme id.
+   * config is {mode, skip, dates} or null; mode is 'auto', 'off' or a theme id.
    */
   function resolve(search, config, date) {
     var q = search ? new URLSearchParams(search).get('season') : null;
@@ -88,7 +114,7 @@
     if (mode === 'off') return 'none';
     if (mode && IDS.indexOf(mode) >= 0) return mode;
     date = date || new Date();
-    return seasonOn(date.getFullYear(), date.getMonth() + 1, date.getDate(), (config && config.skip) || []);
+    return seasonOn(date.getFullYear(), date.getMonth() + 1, date.getDate(), (config && config.skip) || [], config && config.dates);
   }
 
   var WHITE = '#F4F7FB';
