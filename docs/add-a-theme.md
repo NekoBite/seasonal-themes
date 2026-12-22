@@ -20,6 +20,7 @@ The calendar exists in several places. Change them together, in this order.
 - `alli-app/src/features/landing/season.ts`: the same id and window in TypeScript; add the cases to `season.test.ts`.
 - `alli-app/src/features/landing/themes.ts`: badge, headline (short: it must fit two lines on a phone), rotating line, particles, lights, accessory.
 - `alli-app/src/features/landing/Decor.tsx`: a new particle shape in `Shape`, a new accessory in `accessories`.
+- `festive.js` copies already hosted on websites: copy the new file over them.
 - `ALLIAPP-Current/src/services/season.js`: replace with this repository's `src/season.js`. Update the list of theme ids in `docs/project-spec.md` (SITE-5 and the `siteSeason` row) so it stays true. The back-office page lists themes from the server's calendar, so it needs no change.
 - Rebuild the member site (`scripts/build-web.sh ../alli-app`) and commit `web/`.
 

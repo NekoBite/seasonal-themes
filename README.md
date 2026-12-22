@@ -2,7 +2,7 @@
 
 Holiday themes for the group's websites and apps, switched from one place.
 
-One calendar decides which holiday theme is on (Christmas, New Year, Lunar New Year, Valentine's Day, Easter, Mother's Day, Father's Day, Summer, Autumn, Halloween, Thanksgiving). A back office can override it: force a theme on, switch every theme off, skip a holiday, or hold a theme until an end date, with no rebuild or redeploy. Each site draws the themes in its own style.
+One calendar decides which holiday theme is on (Christmas, New Year, Lunar New Year, Valentine's Day, Easter, Mother's Day, Father's Day, Summer, Autumn, Halloween, Thanksgiving). A back office can override it: force a theme on, switch every theme off, skip a holiday, pick a holiday's From and To dates, or hold a theme until an end date, with no rebuild or redeploy. Each site draws the themes in its own style.
 
 The first site to use it is ALLI APP (alliapp.io). This repository is what a new session needs to put the same thing on another site.
 
@@ -13,7 +13,8 @@ The first site to use it is ALLI APP (alliapp.io). This repository is what a new
 | A plain website (HTML, WordPress, any CMS, any framework) | [`festive/festive.js`](festive/festive.js): one file, no dependencies. Follow [`docs/add-a-site.md`](docs/add-a-site.md), path A |
 | An app or a site written in React, Expo or another component framework | [`docs/add-a-site.md`](docs/add-a-site.md), path B, which points at the ALLI APP code to port |
 | A back office that should control the switch | [`docs/switch-contract.md`](docs/switch-contract.md) and [`src/season.js`](src/season.js) |
-| A new holiday, or a changed date | [`docs/add-a-theme.md`](docs/add-a-theme.md) |
+| The From and To date pickers in the admin panel | Paste [`prompts/date-picker.md`](prompts/date-picker.md) |
+| A new holiday, or a changed preset date | [`docs/add-a-theme.md`](docs/add-a-theme.md) |
 | A new Claude session, to add this to a site | Paste [`prompts/new-site.md`](prompts/new-site.md) |
 
 Read [`docs/how-it-works.md`](docs/how-it-works.md) first if you want the whole picture. It is short.

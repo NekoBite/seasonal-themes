@@ -5,10 +5,12 @@
  *
  * It decides which theme is on; each site draws the theme itself.
  *
- * The switch (the three settings a back office stores):
+ * The switch (the four settings a back office stores):
  *   siteSeason       'auto' (follow the calendar), 'off' (never), or one theme's id (always, until siteSeasonUntil)
  *   siteSeasonUntil  'YYYY-MM-DD' or '': the last day a chosen theme stays on; the day after, it goes back to 'auto'
  *   siteSeasonsOff   theme ids the calendar skips in 'auto'
+ *   siteSeasonDates  dates an admin picked in place of the calendar's: { themeId: { year: { from, to } } }, where year is
+ *                    the year of the occurrence being replaced (New Year 2026 is the one that starts in December 2026)
  *
  * Origin: NekoBite/ALLIAPP-Current `src/services/season.js` and NekoBite/alli-app `src/features/landing/season.ts`
  * (the same calendar in TypeScript, working on the visitor's own date).
@@ -70,8 +72,53 @@ function nthWeekday(y, m, weekday, n) {
   return utc(y, m, 1 + ((weekday - first + 7) % 7) + (n - 1) * 7);
 }
 
-/** Each theme's dates in a year, as [first day, last day] UTC timestamps. New Year is the one that starts in this year. */
-export function seasonWindows(y) {
+/** A real 'YYYY-MM-DD' as a UTC timestamp, else null. */
+function parseDay(text) {
+  if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const ts = Date.parse(`${text}T00:00:00Z`);
+  return Number.isNaN(ts) || new Date(ts).toISOString().slice(0, 10) !== text ? null : ts;
+}
+
+/**
+ * An admin-picked range for the occurrence of `year`, as [first day, last day], or null if it is missing or not usable:
+ * two real dates, in order, at most 366 days, both within a year of `year`.
+ */
+function pickedWindow(range, year) {
+  const from = parseDay(range?.from);
+  const to = parseDay(range?.to);
+  if (from === null || to === null || to < from || to - from > 365 * DAY) return null;
+  const near = (ts) => Math.abs(new Date(ts).getUTCFullYear() - year) <= 1;
+  return near(from) && near(to) ? [from, to] : null;
+}
+
+/** Checks `siteSeasonDates` before it is saved. Returns a clean copy; throws on anything that is not usable. */
+export function cleanSeasonDates(input) {
+  const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!isMap(input)) throw new Error('siteSeasonDates must be an object');
+  const out = {};
+  for (const [id, years] of Object.entries(input)) {
+    if (!SEASON_IDS.includes(id) || !isMap(years)) throw new Error(`unknown theme or bad value: ${id}`);
+    for (const [year, range] of Object.entries(years)) {
+      if (!/^\d{4}$/.test(year) || !pickedWindow(range, Number(year))) throw new Error(`bad dates for ${id} ${year}`);
+      out[id] ??= {};
+      out[id][year] = { from: range.from, to: range.to };
+    }
+  }
+  return out;
+}
+
+/**
+ * Each theme's dates in a year, as [first day, last day] UTC timestamps. New Year is the one that starts in this year.
+ * A range an admin picked for that year (`dates`) replaces the calendar's.
+ */
+export function seasonWindows(y, dates = {}) {
+  const windows = presetWindows(y);
+  for (const id of SEASON_IDS) windows[id] = pickedWindow(dates?.[id]?.[y], y) ?? windows[id];
+  return windows;
+}
+
+/** The calendar's own dates for a year. */
+function presetWindows(y) {
   const [em, ed] = easterSunday(y);
   const easter = utc(y, em, ed);
   const mothers = nthWeekday(y, 5, 0, 2); // second Sunday of May
@@ -96,18 +143,19 @@ export function seasonWindows(y) {
 
 /**
  * The theme a calendar day falls in, skipping `skip`, or 'none'. Lunar New Year and Valentine's Day can overlap: Lunar
- * New Year wins from its New Year's Day to the 7th day; on the other days Valentine's Day wins its own week.
+ * New Year wins from its New Year's Day to the 7th day; on the other days Valentine's Day wins its own week. `dates` is
+ * `siteSeasonDates`.
  */
-export function seasonOn(y, m, d, skip = []) {
+export function seasonOn(y, m, d, skip = [], dates = {}) {
   const t = utc(y, m, d);
-  const now = seasonWindows(y);
-  const last = seasonWindows(y - 1); // last year's New Year runs into January
+  // Last year's New Year runs into January, and a picked range may start in the year before its occurrence.
+  const years = [y - 1, y, y + 1].map((year) => seasonWindows(year, dates));
   const inside = ([from, to]) => t >= from && t <= to;
-  const lny = now.lunarnewyear;
-  if (!skip.includes('lunarnewyear') && inside([lny[0] + 3 * DAY, lny[0] + 10 * DAY])) return 'lunarnewyear';
+  const day = LUNAR_NEW_YEAR[y] ? utc(y, ...LUNAR_NEW_YEAR[y]) : null;
+  if (!skip.includes('lunarnewyear') && day !== null && inside([day, day + 7 * DAY]) && years.some((w) => inside(w.lunarnewyear))) return 'lunarnewyear';
   for (const id of SEASON_IDS) {
     if (skip.includes(id)) continue;
-    if (inside(now[id]) || inside(last[id])) return id;
+    if (years.some((w) => inside(w[id]))) return id;
   }
   return 'none';
 }
@@ -124,17 +172,33 @@ export function effectiveMode(config, today = ymd(Date.now())) {
   return mode;
 }
 
-/** What the public endpoints send: the mode, the skipped themes, and the theme on today (UTC). */
+/** What the public endpoints send: the mode, the skipped themes, the theme on today (UTC), and any picked dates. */
 export function publicSeason(config, now = new Date()) {
   const today = ymd(now.getTime());
   const mode = effectiveMode(config, today);
   const skip = [...(config.siteSeasonsOff ?? [])];
-  const active = mode === 'off' ? 'none' : mode === 'auto' ? seasonOn(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(), skip) : mode;
-  return { mode, skip, active };
+  const active = mode === 'off' ? 'none' : mode === 'auto' ? seasonOn(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(), skip, config.siteSeasonDates) : mode;
+  const dates = config.siteSeasonDates ?? {};
+  return Object.keys(dates).length ? { mode, skip, active, dates } : { mode, skip, active };
 }
 
-/** This year's calendar for the back office: every theme with its dates, in date order. */
-export function seasonCalendar(year) {
-  const w = seasonWindows(year);
-  return SEASON_IDS.filter((id) => w[id][0] <= w[id][1]).map((id) => ({ id, name: SEASON_NAMES[id], from: ymd(w[id][0]), to: ymd(w[id][1]) })).sort((a, b) => a.from.localeCompare(b.from));
+/**
+ * One year's calendar for the back office: every theme with its dates, in date order. `from` and `to` are what visitors
+ * get; `presetFrom` and `presetTo` are the calendar's own (null if it has none); `custom` says an admin picked them.
+ * `year` is the key to save a picked range under.
+ */
+export function seasonCalendar(year, dates = {}) {
+  const preset = presetWindows(year);
+  const w = seasonWindows(year, dates);
+  const has = ([from, to]) => from <= to;
+  return SEASON_IDS.filter((id) => has(w[id])).map((id) => ({
+    id,
+    name: SEASON_NAMES[id],
+    year,
+    from: ymd(w[id][0]),
+    to: ymd(w[id][1]),
+    presetFrom: has(preset[id]) ? ymd(preset[id][0]) : null,
+    presetTo: has(preset[id]) ? ymd(preset[id][1]) : null,
+    custom: Boolean(pickedWindow(dates?.[id]?.[year], year)),
+  })).sort((a, b) => a.from.localeCompare(b.from));
 }

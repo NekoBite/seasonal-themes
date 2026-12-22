@@ -20,6 +20,8 @@ The rotating line is a running site's wording ("Every step counts. / Every step 
 
 ## Where the dates come from
 
+These are the preset dates. An admin can [pick other From and To dates](switch-contract.md#picking-the-dates-requirement) for any one occurrence.
+
 - Easter: the Gregorian computus, for any year.
 - Mother's Day and Father's Day: the second Sunday of May and the third Sunday of June (the United States rule, used by many countries; not all).
 - Thanksgiving: the fourth Thursday of November (the United States; Canada's is in October and is not included).
