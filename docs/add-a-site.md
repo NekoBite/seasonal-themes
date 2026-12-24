@@ -27,7 +27,8 @@ Works for HTML, WordPress, Shopify, Webflow, any server-rendered or single-page 
    ```html
    <script src="/festive.js" defer
            data-config="https://alliapp.io/api/public/season"
-           data-intensity="elegant"></script>
+           data-scenes="/festive-scenes.json"
+           data-intensity="playful"></script>
    ```
 
    Leave out `data-config` for the calendar alone, or point it at the site's own `season.json` (see [`../season.example.json`](../season.example.json)).
@@ -44,18 +45,27 @@ Works for HTML, WordPress, Shopify, Webflow, any server-rendered or single-page 
 
    A theme without an attribute keeps the original headline. Decoration still shows.
 
-4. **Check colours.** `festive.js` sets `--festive-accent` on `<html>` and a class `season-<id>` for each theme. Use them if the site's own styles should follow (for example a gold link colour in `season-newyear`). Do not change text colours without checking contrast (4.5:1).
+4. **Place the picture and the greeting** (optional, `playful` only). Copy `festive/festive-scenes.json` next to the script, name it in `data-scenes`, and add two empty elements:
 
-5. **Try every theme:** `?season=christmas`, `?season=newyear`, … `?season=none` on the real page, on a phone-sized screen and a desktop.
+   ```html
+   <p data-festive-message hidden></p>
+   <div data-festive-scene hidden style="height: 280px"></div>
+   ```
+
+   The first shows the greeting and message (staff's own words when they wrote some), the second the animated picture. Both stay hidden when no theme is on.
+
+5. **Check colours.** `festive.js` sets `--festive-accent` on `<html>` and a class `season-<id>` for each theme; with a picture also `--festive-text` and `--festive-glow-1` to `-3`. Use them if the site's own styles should follow (for example a gold link colour in `season-newyear`). Do not change text colours without checking contrast (4.5:1).
+
+6. **Try every theme:** `?season=christmas`, `?season=newyear`, … `?season=none` on the real page, on a phone-sized screen and a desktop.
 
 ## Path B: an app or a component framework
 
 Port the ALLI APP code rather than using `festive.js`, so the decoration can use the framework's own animation and theming.
 
 1. **Calendar.** Copy `alli-app/src/features/landing/season.ts` (TypeScript) or `src/season.js` (JavaScript) into the project. Keep the same ids and dates; change nothing without also changing this repository.
-2. **Themes.** Copy `themes.ts`: each theme's badge, headline, rotating line, particle specification, lights and accessory. Replace the words with the site's.
-3. **Decoration.** `Decor.tsx` has the particle engine (snow, confetti, hearts, leaves, petals, eggs, bats, sparkles, envelopes), the string of lights and the logo accessories (Santa hat, party hat, heart, bunny ears, flower, bow tie, sun, maple leaf, lantern, witch hat, pilgrim hat). `Hero.tsx` has the animated hero around them. They use `react-native-reanimated` and `react-native-svg`; for a web-only React project the same ideas work with CSS animations and inline SVG.
-4. **Wire the switch.** In the hero, read the switch (`mode`, `skip`, `dates`) from the shared endpoint or the project's own API, then choose the theme with `currentSeason({ server })` (ALLI APP's copy does not read `dates` yet: port that from `src/season.js`). Show no decoration until the switch has answered or failed, so a visitor never sees one theme flip to another. See `app/welcome.tsx` for how.
+2. **Themes.** Copy `themes.ts` (words, icon and accessory), and `festive/festive-scenes.json` with `scenes.ts` and `Scene.tsx`, which draw each theme's animated picture. Replace the words with the site's.
+3. **Decoration.** `Decor.tsx` has the particles (the theme's own drawings), the string of lights and the logo accessories. `Hero.tsx` has the animated hero around them. They use `react-native-reanimated` and `react-native-svg`; for a web-only React project the same ideas work with CSS animations and inline SVG.
+4. **Wire the switch.** In the hero, read the switch (`mode`, `skip`, `dates`, `messages`) from the shared endpoint or the project's own API, then choose the theme with `currentSeason({ server })`. Show no decoration until the switch has answered or failed, so a visitor never sees one theme flip to another. See `useSeason.ts` for how.
 5. **Respect reduced motion.** `useReducedMotion()` from reanimated, or `prefers-reduced-motion` in CSS: no particles, no twinkling.
 6. **Test.** Copy `season.test.ts` and keep its table of dates. Add a screenshot check of every theme on a phone width, in light and dark mode if the site has both.
 
@@ -68,4 +78,4 @@ Port the ALLI APP code rather than using `festive.js`, so the decoration can use
 - [ ] A tap on the main button works with decoration running (the browser test in this repository does this check for `festive.js`).
 - [ ] No festive text promises a reward, bonus, discount or price.
 - [ ] The site's own docs say where the script or code is, which switch it reads, and who to ask to change the season.
-- [ ] If the site has its own back office, it has the Seasonal theme page (see [`switch-contract.md`](switch-contract.md)).
+- [ ] If the site has its own back office, it has the Seasonal themes page (see [`switch-contract.md`](switch-contract.md)).
