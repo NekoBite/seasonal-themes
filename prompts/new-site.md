@@ -35,6 +35,6 @@ Do not open a pull request or deploy until I have seen the screenshots.
 
 ## Notes for whoever runs it
 
-- The shared switch lives in the ALLI APP back office (System › Seasonal theme). Changing it there changes every site that reads it, within five minutes for sites that read `/api/public/season` (it is cached).
+- The shared switch lives in the ALLI APP back office (System › Seasonal themes). Changing it there changes every site that reads it, within five minutes for sites that read `/api/public/season` (it is cached).
 - If the site's owner wants its own back office control, follow [`../docs/switch-contract.md`](../docs/switch-contract.md) instead.
 - Suggested looks: ALLI APP and Allicoin playful, BlackpearlRWA elegant, Trilumi minimal.

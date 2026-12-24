@@ -1,5 +1,7 @@
 # Prompt: From and To date pickers in the admin panel
 
+Done on 24 December 2026: the ALLI APP back office has it (System › Seasonal themes). Kept as the pattern for another back office.
+
 Paste this into a session that has `NekoBite/seasonal-themes`, `NekoBite/ALLIAPP-Current` and `NekoBite/alli-app` attached.
 
 ```text

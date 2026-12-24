@@ -10,6 +10,7 @@
     h1 { font-size: 40px; margin: 0 0 12px; }
     p { color: #b7bcc7; max-width: 520px; margin: 0 auto 24px; }
     a.btn { display: inline-block; background: #3fbe7a; color: #0b1a12; font-weight: 700; padding: 12px 28px; border-radius: 999px; text-decoration: none; }
+    [data-festive-scene] { height: 240px; margin: 40px 0 0; border-radius: 16px; }
     section { padding: 40px 20px; text-align: center; color: #b7bcc7; }
   </style>
 </head>
@@ -20,11 +21,15 @@
         data-festive-lunarnewyear="Lucky Steps Ahead."
         data-festive-valentines="Run With Heart."
         data-festive-easter="Hop Into Spring."
-        data-festive-halloween="Run If You Dare.">Run The Future.</h1>
+        data-festive-halloween="Run If You Dare."
+        data-festive-spring="Bloom With Every Step."
+        data-festive-winter="Glow Through The Cold.">Run The Future.</h1>
     <p>Open this page with <code>?season=christmas</code>, <code>?season=newyear</code>, <code>?season=halloween</code>… or <code>?season=none</code>.</p>
+    <p data-festive-message hidden></p>
     <a class="btn" href="#more">Sign up</a>
+    <div data-festive-scene hidden></div>
   </header>
   <section id="more">The content below the hero is never covered: decoration ignores taps.</section>
-  <script src="festive.js" defer data-intensity="playful"></script>
+  <script src="festive.js" defer data-intensity="playful" data-scenes="festive-scenes.json"></script>
 </body>
 </html>

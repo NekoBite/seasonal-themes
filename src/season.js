@@ -5,12 +5,13 @@
  *
  * It decides which theme is on; each site draws the theme itself.
  *
- * The switch (the four settings a back office stores):
+ * The switch (the five settings a back office stores):
  *   siteSeason       'auto' (follow the calendar), 'off' (never), or one theme's id (always, until siteSeasonUntil)
  *   siteSeasonUntil  'YYYY-MM-DD' or '': the last day a chosen theme stays on; the day after, it goes back to 'auto'
  *   siteSeasonsOff   theme ids the calendar skips in 'auto'
  *   siteSeasonDates  dates an admin picked in place of the calendar's: { themeId: { year: { from, to } } }, where year is
  *                    the year of the occurrence being replaced (New Year 2026 is the one that starts in December 2026)
+ *   siteSeasonMessages  the admin's own words: { themeId: { greeting, headline, line, message } }, each one optional
  *
  * Origin: NekoBite/ALLIAPP-Current `src/services/season.js` and NekoBite/alli-app `src/features/landing/season.ts`
  * (the same calendar in TypeScript, working on the visitor's own date).
@@ -18,7 +19,7 @@
 
 /** Theme ids in priority order: when two overlap (Halloween falls in autumn), the earlier wins. */
 export const SEASON_IDS = Object.freeze([
-  'newyear', 'christmas', 'valentines', 'lunarnewyear', 'easter', 'mothersday', 'fathersday', 'halloween', 'thanksgiving', 'summer', 'fall',
+  'newyear', 'christmas', 'valentines', 'lunarnewyear', 'easter', 'mothersday', 'fathersday', 'halloween', 'thanksgiving', 'summer', 'fall', 'spring', 'winter',
 ]);
 
 export const SEASON_NAMES = Object.freeze({
@@ -33,7 +34,36 @@ export const SEASON_NAMES = Object.freeze({
   thanksgiving: 'Thanksgiving',
   summer: 'Summer',
   fall: 'Autumn',
+  spring: 'Spring',
+  winter: 'Winter',
 });
+
+/**
+ * The words each theme starts with. An admin's own (`siteSeasonMessages`) replace them one by one.
+ *   greeting  the pill on the front page and the title of the seasonal card
+ *   headline  the front page headline's first sentence
+ *   line      one of the lines that change above the headline
+ *   message   the sentence under the greeting on the seasonal card
+ * ALLI APP (`src/features/landing/themes.ts`) and `festive.js` (greeting and message) repeat these: change them together.
+ */
+export const SEASON_TEXT = Object.freeze({
+  newyear: { greeting: 'Happy New Year', headline: 'New Year. New Stride.', line: 'Start the year on the right foot.', message: 'New year, fresh laces. Here is to twelve months of good miles.' },
+  christmas: { greeting: 'Merry Christmas', headline: 'Run Through the Snow.', line: 'Merry Christmas from ALLI.', message: 'May your days be merry, bright and full of happy steps.' },
+  valentines: { greeting: "Happy Valentine's Day", headline: 'Run With Heart.', line: 'Bring someone you love along.', message: 'Every step is sweeter side by side. Take someone you love for a walk.' },
+  lunarnewyear: { greeting: 'Happy Lunar New Year', headline: 'Lucky Steps Ahead.', line: 'Happy Lunar New Year from ALLI.', message: 'Wishing you health, happiness and a lucky path all year long.' },
+  easter: { greeting: 'Happy Easter', headline: 'Hop Into Spring.', line: 'Fresh starts, fresh steps.', message: 'Hop outside, breathe in and enjoy a bright, colourful day.' },
+  mothersday: { greeting: "Happy Mother's Day", headline: 'Every Step For Mom.', line: 'Take Mom for a walk today.', message: 'To the one who walked beside us first: thank you, Mom.' },
+  fathersday: { greeting: "Happy Father's Day", headline: 'Every Step For Dad.', line: 'Race Dad around the block.', message: 'To the one who taught us to keep going: thank you, Dad.' },
+  halloween: { greeting: 'Happy Halloween', headline: 'Run If You Dare.', line: 'Trick or treat? Treat your legs.', message: 'Something is following you. Do not worry, it is only your shadow.' },
+  thanksgiving: { greeting: 'Happy Thanksgiving', headline: 'Thankful For Every Step.', line: 'Walk off the feast.', message: 'Grateful for every step, and for everyone who takes them with us.' },
+  summer: { greeting: 'Hello Summer', headline: 'Run The Summer.', line: 'Beat the heat: run early.', message: 'Sun up, shades on. Drink some water and chase the sea breeze.' },
+  fall: { greeting: 'Hello Autumn', headline: 'Fall Into Stride.', line: 'Crisp air. Fresh miles.', message: 'Golden leaves, cool air and a path that crunches underfoot.' },
+  spring: { greeting: 'Hello Spring', headline: 'Bloom With Every Step.', line: 'New season. New path.', message: 'The flowers are out. Step outside and bloom along with them.' },
+  winter: { greeting: 'Hello Winter', headline: 'Glow Through The Cold.', line: 'Warm up. Head out.', message: 'Wrap up warm, step into the frost and leave the first footprints.' },
+});
+
+/** The longest each text may be, in characters: what still fits a phone. */
+export const SEASON_TEXT_MAX = Object.freeze({ greeting: 40, headline: 40, line: 60, message: 140 });
 
 const DAY = 86_400_000;
 
@@ -108,6 +138,28 @@ export function cleanSeasonDates(input) {
 }
 
 /**
+ * Checks `siteSeasonMessages` before it is saved: `{ themeId: { greeting, headline, line, message } }`. Spaces and line
+ * breaks are tidied to single spaces; an empty text, or one that repeats the standard one, is dropped (the standard one
+ * shows). Throws on an unknown theme or field, and on a text that is too long.
+ */
+export function cleanSeasonMessages(input) {
+  const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!isMap(input)) throw new Error('siteSeasonMessages must be an object');
+  const out = {};
+  for (const id of Object.keys(input)) if (!SEASON_IDS.includes(id) || !isMap(input[id])) throw new Error(`unknown theme or bad value: ${id}`);
+  for (const id of SEASON_IDS) {
+    for (const [field, value] of Object.entries(input[id] ?? {})) {
+      const max = Object.hasOwn(SEASON_TEXT_MAX, field) ? SEASON_TEXT_MAX[field] : null;
+      if (max === null || typeof value !== 'string') throw new Error(`unknown text or bad value: ${id} ${field}`);
+      const text = value.replace(/[\s\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]+/gu, ' ').trim();
+      if ([...text].length > max) throw new Error(`the ${field} for ${SEASON_NAMES[id]} is longer than ${max} characters`);
+      if (text && text !== SEASON_TEXT[id][field]) (out[id] ??= {})[field] = text;
+    }
+  }
+  return out;
+}
+
+/**
  * Each theme's dates in a year, as [first day, last day] UTC timestamps. New Year is the one that starts in this year.
  * A range an admin picked for that year (`dates`) replaces the calendar's.
  */
@@ -138,6 +190,8 @@ function presetWindows(y) {
     thanksgiving: [thanks - 6 * DAY, thanks + 3 * DAY], // the week before, to the Sunday after
     summer: [utc(y, 6, 1), utc(y, 8, 31)],
     fall: [utc(y, 9, 1), utc(y, 11, 30)],
+    spring: [utc(y, 3, 1), utc(y, 5, 31)],
+    winter: [utc(y, 12, 1), utc(y + 1, 3, 1) - DAY], // to the last day of February; the one that starts in this year
   };
 }
 
@@ -172,14 +226,16 @@ export function effectiveMode(config, today = ymd(Date.now())) {
   return mode;
 }
 
-/** What the public endpoints send: the mode, the skipped themes, the theme on today (UTC), and any picked dates. */
+/** What the public endpoints send: the mode, the skipped themes, the theme on today (UTC), any picked dates and any edited texts. */
 export function publicSeason(config, now = new Date()) {
   const today = ymd(now.getTime());
   const mode = effectiveMode(config, today);
   const skip = [...(config.siteSeasonsOff ?? [])];
   const active = mode === 'off' ? 'none' : mode === 'auto' ? seasonOn(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(), skip, config.siteSeasonDates) : mode;
-  const dates = config.siteSeasonDates ?? {};
-  return Object.keys(dates).length ? { mode, skip, active, dates } : { mode, skip, active };
+  const out = { mode, skip, active };
+  if (Object.keys(config.siteSeasonDates ?? {}).length) out.dates = config.siteSeasonDates;
+  if (Object.keys(config.siteSeasonMessages ?? {}).length) out.messages = config.siteSeasonMessages;
+  return out;
 }
 
 /**
@@ -201,4 +257,20 @@ export function seasonCalendar(year, dates = {}) {
     presetTo: has(preset[id]) ? ymd(preset[id][1]) : null,
     custom: Boolean(pickedWindow(dates?.[id]?.[year], year)),
   })).sort((a, b) => a.from.localeCompare(b.from));
+}
+
+/**
+ * The themes that show instead of `id` on some of the days from `from` to `to`, as [{ id, name, days }], most days first.
+ * For the back office, to say which theme hides which when their dates overlap.
+ */
+export function seasonHiddenBy(id, from, to, skip = [], dates = {}) {
+  const days = new Map();
+  if (!skip.includes(id)) {
+    for (let t = parseDay(from); t <= parseDay(to); t += DAY) {
+      const d = new Date(t);
+      const on = seasonOn(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), skip, dates);
+      if (on !== id && on !== 'none') days.set(on, (days.get(on) ?? 0) + 1);
+    }
+  }
+  return [...days].map(([other, n]) => ({ id: other, name: SEASON_NAMES[other], days: n })).sort((a, b) => b.days - a.days);
 }

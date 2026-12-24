@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { seasonOn, SEASON_IDS, LUNAR_NEW_YEAR } from '../src/season.js';
+import { seasonOn, SEASON_IDS, SEASON_TEXT, LUNAR_NEW_YEAR } from '../src/season.js';
 
 // festive.js repeats the calendar so plain websites need only one file. This test keeps the two identical.
 const sandbox = { URLSearchParams };
@@ -44,10 +44,20 @@ test('festive.js and src/season.js agree when an admin has picked dates, includi
 test('resolve: the address beats the switch, the switch beats the calendar', () => {
   const day = new Date(2026, 11, 21, 12);
   assert.equal(Festive.resolve('', null, day), 'christmas');
-  assert.equal(Festive.resolve('', { mode: 'auto', skip: ['christmas'] }, day), 'none');
+  assert.equal(Festive.resolve('', { mode: 'auto', skip: ['christmas'] }, day), 'winter');
   assert.equal(Festive.resolve('', { mode: 'off' }, day), 'none');
   assert.equal(Festive.resolve('', { mode: 'halloween' }, day), 'halloween');
   assert.equal(Festive.resolve('?season=easter', { mode: 'off' }, day), 'easter');
   assert.equal(Festive.resolve('?season=none', null, day), 'none');
   assert.equal(Festive.resolve('?season=diwali', null, day), 'christmas');
+});
+
+test('the greeting and message: the same standard ones as src/season.js, and an admin\'s own when the switch sends them', () => {
+  for (const id of SEASON_IDS) {
+    const { greeting, message } = Festive.words(id, null);
+    assert.deepEqual({ greeting, message }, { greeting: SEASON_TEXT[id].greeting, message: SEASON_TEXT[id].message }, id);
+  }
+  const own = { ...Festive.words('spring', { messages: { spring: { message: 'Sawasdee, spring!' } } }) };
+  assert.deepEqual(own, { greeting: 'Hello Spring', message: 'Sawasdee, spring!' });
+  assert.equal(Festive.words('spring', { messages: { spring: { message: 7, greeting: ' ' } } }).greeting, 'Hello Spring');
 });
